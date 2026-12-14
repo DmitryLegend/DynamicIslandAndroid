@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -126,6 +127,7 @@ private fun Header(host: IslandHost) {
     Row(
         modifier = Modifier
             .height(36.dp)
+            .testTag("header")
             .clickable { host.tap() }
             .pointerInput(page) {
                 var dx = 0f
@@ -457,15 +459,16 @@ fun ProgressBar(positionMs: Long, durationMs: Long, accent: Color, onSeek: (Floa
 fun rememberPosition(track: Track): Long {
     var position by remember(track) { mutableStateOf(track.positionMs) }
     LaunchedEffect(track) {
-        while (true) {
+        while (track.playing) {
             val now = SystemClock.elapsedRealtime()
-            position = if (track.playing && track.durationMs > 0) {
+            position = if (track.durationMs > 0) {
                 (track.positionMs + (now - track.updatedAt)).coerceIn(0L, track.durationMs)
             } else {
                 track.positionMs
             }
             delay(250)
         }
+        position = track.positionMs
     }
     return position
 }
