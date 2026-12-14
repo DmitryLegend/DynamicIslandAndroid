@@ -131,6 +131,10 @@ fun SettingsBody(host: IslandHost) {
             Text("Погода", color = Color.White, modifier = Modifier.weight(1f))
             SmallButton("Открыть") { host.openPage(IslandPage.Weather) }
         }
+        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Полка", color = Color.White, modifier = Modifier.weight(1f))
+            SmallButton("Открыть") { host.openPage(IslandPage.Shelf) }
+        }
         Spacer(Modifier.height(6.dp))
         UpdateRow(host)
     }

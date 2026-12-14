@@ -20,4 +20,7 @@ interface IslandHost {
     fun toggleSetting(setting: Setting)
     fun checkUpdate()
     fun installUpdate()
+    fun openShelfItem(item: ShelfItem)
+    fun shareShelfItem(item: ShelfItem)
+    fun removeShelfItem(item: ShelfItem)
 }

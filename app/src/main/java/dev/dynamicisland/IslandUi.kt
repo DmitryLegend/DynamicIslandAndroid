@@ -116,6 +116,7 @@ fun IslandRoot(host: IslandHost) {
                 IslandPage.Timer -> TimerBody(host)
                 IslandPage.Settings -> SettingsBody(host)
                 IslandPage.Weather -> WeatherBody(host)
+                IslandPage.Shelf -> ShelfBody(host)
             }
         }
     }
@@ -333,6 +334,7 @@ private fun PageHeaderContent(host: IslandHost, page: IslandPage) {
         IslandPage.Timer -> "Таймер"
         IslandPage.Settings -> "Настройки"
         IslandPage.Weather -> "Погода"
+        IslandPage.Shelf -> "Полка"
         else -> ""
     }
     Box(

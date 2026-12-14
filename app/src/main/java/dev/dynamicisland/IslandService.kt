@@ -28,6 +28,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -42,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Keeps the floating island alive as a foreground service and owns every piece of
@@ -62,6 +64,7 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
     private lateinit var settings: SettingsStore
     private lateinit var timer: TimerController
     private lateinit var notices: NoticeCenter
+    private lateinit var shelf: Shelf
     private var view: ComposeView? = null
     private var lyricsJob: Job? = null
     private var updateJob: Job? = null
@@ -88,6 +91,8 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
         window = getSystemService(WindowManager::class.java)
         settings = SettingsStore(this)
         IslandState.settings = settings.read()
+        shelf = Shelf(this)
+        IslandState.shelf = shelf.items()
         timer = TimerController(this, lifecycleScope)
         notices = NoticeCenter(this, lifecycleScope)
         notices.start()
@@ -252,11 +257,12 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
     override fun openPage(page: IslandPage) {
         IslandState.page = page
         if (page == IslandPage.Weather) refreshWeather(force = true)
+        if (page == IslandPage.Shelf) IslandState.shelf = shelf.items()
     }
 
     override fun back() {
         IslandState.page = when {
-            IslandState.page == IslandPage.Weather -> IslandPage.Settings
+            IslandState.page == IslandPage.Weather || IslandState.page == IslandPage.Shelf -> IslandPage.Settings
             IslandState.track != null || IslandState.timer != null -> IslandPage.Player
             else -> IslandPage.Compact
         }
@@ -324,6 +330,33 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
             runCatching { Updater.install(this@IslandService, file) }
                 .onFailure { IslandState.update = UpdateSnapshot(UpdateSnapshot.Stage.Failed, update.version) }
         }
+    }
+
+    override fun openShelfItem(item: ShelfItem) {
+        runCatching {
+            val uri = FileProvider.getUriForFile(this, packageName + ".files", File(item.path))
+            startActivity(Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, item.mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        }
+    }
+
+    override fun shareShelfItem(item: ShelfItem) {
+        runCatching {
+            val uri = FileProvider.getUriForFile(this, packageName + ".files", File(item.path))
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = item.mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, "Поделиться").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    override fun removeShelfItem(item: ShelfItem) {
+        shelf.remove(item)
+        IslandState.shelf = shelf.items()
     }
 
     private fun createChannel() {

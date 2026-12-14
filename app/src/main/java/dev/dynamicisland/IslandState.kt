@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
-enum class IslandPage { Compact, Player, Karaoke, Timer, Settings, Weather }
+enum class IslandPage { Compact, Player, Karaoke, Timer, Settings, Weather, Shelf }
 
 enum class NoticeIcon { Charge, Wifi, Offline, Vpn, Bell, BatteryLow, Moon }
 
@@ -39,5 +39,6 @@ object IslandState {
     var volume by mutableStateOf<VolumeSnapshot?>(null)
     var doNotDisturb by mutableStateOf(false)
     var weather by mutableStateOf<WeatherReport?>(null)
+    var shelf by mutableStateOf<List<ShelfItem>>(emptyList())
     var update by mutableStateOf(UpdateSnapshot(UpdateSnapshot.Stage.Idle))
 }
