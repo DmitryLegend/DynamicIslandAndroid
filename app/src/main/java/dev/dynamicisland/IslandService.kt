@@ -1,5 +1,6 @@
 package dev.dynamicisland
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,12 +9,16 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.PixelFormat
 import android.graphics.drawable.Icon
+import android.location.Location
+import android.location.LocationManager
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
@@ -22,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -30,9 +36,12 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Keeps the floating island alive as a foreground service and owns every piece of
@@ -57,6 +66,8 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
     private var lyricsJob: Job? = null
     private var updateJob: Job? = null
     private var volumeJob: Job? = null
+    private var weatherJob: Job? = null
+    private var lastWeatherAt = 0L
     private var currentUpdate: Update? = null
     private var lastVolume = -1
 
@@ -86,6 +97,13 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
         IslandState.doNotDisturb =
             getSystemService(NotificationManager::class.java).currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
         registerReceiver(dndWatcher, IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED))
+
+        lifecycleScope.launch {
+            while (true) {
+                refreshWeather()
+                delay(15 * 60_000)
+            }
+        }
 
         createChannel()
         startForeground(NOTIFICATION_ID, notification())
@@ -167,9 +185,29 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
         IslandState.volume = VolumeSnapshot(level.toFloat() / max)
         volumeJob?.cancel()
         volumeJob = lifecycleScope.launch {
-            kotlinx.coroutines.delay(1500)
+            delay(1500)
             IslandState.volume = null
         }
+    }
+
+    private fun refreshWeather(force: Boolean = false) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        if (!force && SystemClock.elapsedRealtime() - lastWeatherAt < 15 * 60_000) return
+        lastWeatherAt = SystemClock.elapsedRealtime()
+        weatherJob?.cancel()
+        weatherJob = lifecycleScope.launch {
+            val place = withContext(Dispatchers.IO) { lastLocation() } ?: return@launch
+            IslandState.weather = WeatherClient.fetch(place.latitude, place.longitude)
+        }
+    }
+
+    private fun lastLocation(): Location? {
+        val manager = getSystemService(LocationManager::class.java)
+        for (provider in listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER)) {
+            val found = runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
+            if (found != null) return found
+        }
+        return null
     }
 
     // IslandHost: everything the Compose island can ask for.
@@ -213,11 +251,15 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
 
     override fun openPage(page: IslandPage) {
         IslandState.page = page
+        if (page == IslandPage.Weather) refreshWeather(force = true)
     }
 
     override fun back() {
-        IslandState.page =
-            if (IslandState.track != null || IslandState.timer != null) IslandPage.Player else IslandPage.Compact
+        IslandState.page = when {
+            IslandState.page == IslandPage.Weather -> IslandPage.Settings
+            IslandState.track != null || IslandState.timer != null -> IslandPage.Player
+            else -> IslandPage.Compact
+        }
     }
 
     override fun startTimer(minutes: Int) = timer.start(minutes)

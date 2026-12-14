@@ -75,7 +75,11 @@ private fun Setup() {
         Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     }
+    val located = remember(version) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     var running by remember { mutableStateOf(false) }
 
@@ -96,6 +100,9 @@ private fun Setup() {
         }
         Step("Уведомления", notifications, "Разрешить") {
             if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        Step("Местоположение (погода)", located, "Разрешить") {
+            askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
         }
 
         Button(

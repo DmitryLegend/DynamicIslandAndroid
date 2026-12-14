@@ -114,6 +114,7 @@ fun IslandRoot(host: IslandHost) {
                 IslandPage.Karaoke -> KaraokeBody(host)
                 IslandPage.Timer -> TimerBody(host)
                 IslandPage.Settings -> SettingsBody(host)
+                IslandPage.Weather -> WeatherBody(host)
             }
         }
     }
@@ -198,6 +199,12 @@ private fun PillContent() {
                 Spacer(Modifier.width(6.dp))
             }
             Text(ClockText(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            IslandState.weather?.let { weather ->
+                Spacer(Modifier.width(6.dp))
+                SkyGlyph(weather.sky, weather.night, Modifier.size(14.dp))
+                Spacer(Modifier.width(2.dp))
+                Text("${weather.degrees}°", color = Muted, fontSize = 12.sp)
+            }
         }
         else -> Text("Dynamic Island", color = Color.White, fontSize = 13.sp)
     }
@@ -312,6 +319,7 @@ private fun PageHeaderContent(host: IslandHost, page: IslandPage) {
         IslandPage.Karaoke -> "Текст песни"
         IslandPage.Timer -> "Таймер"
         IslandPage.Settings -> "Настройки"
+        IslandPage.Weather -> "Погода"
         else -> ""
     }
     Box(

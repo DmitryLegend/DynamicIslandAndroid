@@ -126,6 +126,10 @@ fun SettingsBody(host: IslandHost) {
         SettingRow("Уведомления", settings.notices) { host.toggleSetting(Setting.Notices) }
         SettingRow("Часы", settings.clock) { host.toggleSetting(Setting.Clock) }
         SettingRow("Скрывать без музыки", settings.edge) { host.toggleSetting(Setting.Edge) }
+        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Погода", color = Color.White, modifier = Modifier.weight(1f))
+            SmallButton("Открыть") { host.openPage(IslandPage.Weather) }
+        }
         Spacer(Modifier.height(6.dp))
         UpdateRow(host)
     }
