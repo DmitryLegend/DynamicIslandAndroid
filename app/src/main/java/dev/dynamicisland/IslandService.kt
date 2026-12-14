@@ -13,21 +13,26 @@ import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 /**
- * Keeps the floating island alive as a foreground service.
- * The Compose overlay is the Android counterpart of the WPF MainWindow.
+ * Keeps the floating island alive as a foreground service and owns every piece of
+ * app state: media, timer, notices, lyrics, settings and updates.
+ * It is the Android counterpart of App.xaml.cs + MainWindow.xaml.cs.
  */
-class IslandService : LifecycleService(), SavedStateRegistryOwner {
+class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
     companion object {
         const val ACTION_STOP = "dev.dynamicisland.STOP"
         private const val CHANNEL = "island"
@@ -38,12 +43,25 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner {
     override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
 
     private lateinit var window: WindowManager
+    private lateinit var settings: SettingsStore
+    private lateinit var timer: TimerController
+    private lateinit var notices: NoticeCenter
     private var view: ComposeView? = null
+    private var lyricsJob: Job? = null
+    private var updateJob: Job? = null
+    private var currentUpdate: Update? = null
 
     override fun onCreate() {
         super.onCreate()
         savedState.performRestore(null)
         window = getSystemService(WindowManager::class.java)
+        settings = SettingsStore(this)
+        IslandState.settings = settings.read()
+        timer = TimerController(this, lifecycleScope)
+        notices = NoticeCenter(this, lifecycleScope)
+        notices.start()
+        lifecycleScope.launch { MediaHub.track.collect { onTrack(it) } }
+
         createChannel()
         startForeground(NOTIFICATION_ID, notification())
         if (Settings.canDrawOverlays(this)) show()
@@ -61,16 +79,7 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner {
             setViewTreeLifecycleOwner(this@IslandService)
             setViewTreeSavedStateRegistryOwner(this@IslandService)
             setContent {
-                val track by MediaHub.track.collectAsState()
-                MaterialTheme(colorScheme = darkColorScheme()) {
-                    IslandRoot(
-                        track = track,
-                        onPlayPause = MediaHub::toggle,
-                        onNext = MediaHub::next,
-                        onPrevious = MediaHub::previous,
-                        onSeek = MediaHub::seek,
-                    )
-                }
+                MaterialTheme(colorScheme = darkColorScheme()) { IslandRoot(this@IslandService) }
             }
         }
         val layout = WindowManager.LayoutParams(
@@ -98,6 +107,143 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner {
         return bar + (8 * resources.displayMetrics.density).toInt()
     }
 
+    private fun onTrack(track: Track?) {
+        IslandState.track = track
+        if (track == null) {
+            IslandState.lyrics = null
+            IslandState.sourceName = ""
+            return
+        }
+        IslandState.sourceName = runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(track.source, 0)).toString()
+        }.getOrDefault("")
+        refreshAccent()
+
+        lyricsJob?.cancel()
+        IslandState.lyrics = null
+        if (!IslandState.settings.lyrics || track.title.isEmpty()) return
+        lyricsJob = lifecycleScope.launch {
+            val lines = LyricsClient.find(track.title, track.artist, track.durationMs)
+            if (IslandState.track === track) IslandState.lyrics = lines
+        }
+    }
+
+    private fun refreshAccent() {
+        IslandState.accent = if (IslandState.settings.accent) accentOf(IslandState.track?.cover) else Color.White
+    }
+
+    // IslandHost: everything the Compose island can ask for.
+
+    override fun tap() {
+        if (IslandState.timer?.ringing == true) {
+            timer.silence()
+            return
+        }
+        IslandState.page = when (IslandState.page) {
+            IslandPage.Compact ->
+                if (IslandState.track != null || IslandState.timer != null) IslandPage.Player else IslandPage.Compact
+            else -> IslandPage.Compact
+        }
+    }
+
+    override fun expand() {
+        if (IslandState.page == IslandPage.Compact && (IslandState.track != null || IslandState.timer != null)) {
+            IslandState.page = IslandPage.Player
+        }
+    }
+
+    override fun collapse() {
+        IslandState.page = IslandPage.Compact
+    }
+
+    override fun playPause() = MediaHub.toggle()
+
+    override fun next() = MediaHub.next()
+
+    override fun previous() = MediaHub.previous()
+
+    override fun seek(fraction: Float) = MediaHub.seek(fraction)
+
+    override fun seekTo(timeMs: Long) {
+        val duration = IslandState.track?.durationMs ?: return
+        if (duration > 0) MediaHub.seek(timeMs.toFloat() / duration)
+    }
+
+    override fun switchSource() = MediaHub.switch()
+
+    override fun openPage(page: IslandPage) {
+        IslandState.page = page
+    }
+
+    override fun back() {
+        IslandState.page =
+            if (IslandState.track != null || IslandState.timer != null) IslandPage.Player else IslandPage.Compact
+    }
+
+    override fun startTimer(minutes: Int) = timer.start(minutes)
+
+    override fun toggleTimer() = timer.toggle()
+
+    override fun stopTimer() = timer.stop()
+
+    override fun silenceTimer() = timer.silence()
+
+    override fun toggleSetting(setting: Setting) {
+        IslandState.settings = settings.toggle(setting)
+        when (setting) {
+            Setting.Accent -> refreshAccent()
+            Setting.Lyrics ->
+                if (IslandState.settings.lyrics) onTrack(IslandState.track)
+                else {
+                    lyricsJob?.cancel()
+                    IslandState.lyrics = null
+                }
+            else -> Unit
+        }
+    }
+
+    override fun checkUpdate() {
+        val stage = IslandState.update.stage
+        if (stage == UpdateSnapshot.Stage.Checking || stage == UpdateSnapshot.Stage.Loading) return
+
+        IslandState.update = UpdateSnapshot(UpdateSnapshot.Stage.Checking)
+        updateJob?.cancel()
+        updateJob = lifecycleScope.launch {
+            try {
+                val found = Updater.check(BuildConfig.VERSION_NAME)
+                currentUpdate = found
+                IslandState.update = if (found == null) {
+                    UpdateSnapshot(UpdateSnapshot.Stage.Latest)
+                } else {
+                    UpdateSnapshot(UpdateSnapshot.Stage.Available, found.version)
+                }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.w("IslandService", "Update check failed", ex)
+                IslandState.update = UpdateSnapshot(UpdateSnapshot.Stage.Failed)
+            }
+        }
+    }
+
+    override fun installUpdate() {
+        val update = currentUpdate ?: return
+        IslandState.update = UpdateSnapshot(UpdateSnapshot.Stage.Loading, update.version)
+        updateJob?.cancel()
+        updateJob = lifecycleScope.launch {
+            val file = Updater.download(this@IslandService, update) { percent ->
+                IslandState.update = UpdateSnapshot(UpdateSnapshot.Stage.Loading, update.version, percent)
+            }
+            if (file == null) {
+                IslandState.update = UpdateSnapshot(UpdateSnapshot.Stage.Failed, update.version)
+                return@launch
+            }
+            IslandState.update = UpdateSnapshot(UpdateSnapshot.Stage.Available, update.version)
+            runCatching { Updater.install(this@IslandService, file) }
+                .onFailure { IslandState.update = UpdateSnapshot(UpdateSnapshot.Stage.Failed, update.version) }
+        }
+    }
+
     private fun createChannel() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Остров", NotificationManager.IMPORTANCE_LOW))
@@ -123,6 +269,7 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner {
     }
 
     override fun onDestroy() {
+        notices.stop()
         view?.let { window.removeView(it) }
         view = null
         stopForeground(android.app.Service.STOP_FOREGROUND_REMOVE)

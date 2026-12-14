@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class Track(
+    val source: String,
     val title: String,
     val artist: String,
     val cover: Bitmap?,
@@ -27,8 +28,24 @@ object MediaHub {
     private val _track = MutableStateFlow<Track?>(null)
     val track: StateFlow<Track?> = _track.asStateFlow()
 
+    private var controllers: List<MediaController> = emptyList()
+    private var chosen = 0
     private var controller: MediaController? = null
     private var callback: MediaController.Callback? = null
+
+    /** New list from the notification listener: keep the playing player selected. */
+    fun sessions(list: List<MediaController>?) {
+        controllers = list.orEmpty()
+        chosen = controllers.indexOfFirst { it.playbackState?.state == PlaybackState.STATE_PLAYING }.coerceAtLeast(0)
+        attach(controllers.getOrNull(chosen))
+    }
+
+    /** Ctrl+wheel on Windows; here a tap on the source chip or a long press. */
+    fun switch() {
+        if (controllers.size < 2) return
+        chosen = (chosen + 1) % controllers.size
+        attach(controllers[chosen])
+    }
 
     fun attach(next: MediaController?) {
         runCatching { callback?.let { controller?.unregisterCallback(it) } }
@@ -55,6 +72,7 @@ object MediaHub {
             val metadata = media.metadata ?: return
             val state = media.playbackState
             _track.value = Track(
+                source = media.packageName,
                 title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
                 artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
                     ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(),
