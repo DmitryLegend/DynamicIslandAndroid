@@ -125,6 +125,7 @@ fun SettingsBody(host: IslandHost) {
         SettingRow("Текст песен", settings.lyrics) { host.toggleSetting(Setting.Lyrics) }
         SettingRow("Уведомления", settings.notices) { host.toggleSetting(Setting.Notices) }
         SettingRow("Часы", settings.clock) { host.toggleSetting(Setting.Clock) }
+        SettingRow("Скрывать без музыки", settings.edge) { host.toggleSetting(Setting.Edge) }
         Spacer(Modifier.height(6.dp))
         UpdateRow(host)
     }

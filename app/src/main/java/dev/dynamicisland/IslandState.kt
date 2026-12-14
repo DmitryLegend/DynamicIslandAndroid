@@ -19,6 +19,8 @@ data class UpdateSnapshot(val stage: Stage, val version: String = "", val percen
     enum class Stage { Idle, Checking, Latest, Available, Loading, Failed }
 }
 
+data class VolumeSnapshot(val level: Float)
+
 /**
  * One observable state shared by the service (writer) and the Compose overlay (reader).
  * Keeping it in one object is the short Android equivalent of the many WPF views.
@@ -34,5 +36,7 @@ object IslandState {
     var settings by mutableStateOf(SettingsSnapshot())
     var battery by mutableStateOf(-1)
     var charging by mutableStateOf(false)
+    var volume by mutableStateOf<VolumeSnapshot?>(null)
+    var doNotDisturb by mutableStateOf(false)
     var update by mutableStateOf(UpdateSnapshot(UpdateSnapshot.Stage.Idle))
 }

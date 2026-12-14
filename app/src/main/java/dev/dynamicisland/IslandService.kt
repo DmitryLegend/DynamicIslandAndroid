@@ -4,9 +4,16 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
 import android.graphics.PixelFormat
 import android.graphics.drawable.Icon
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
@@ -49,7 +56,20 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
     private var view: ComposeView? = null
     private var lyricsJob: Job? = null
     private var updateJob: Job? = null
+    private var volumeJob: Job? = null
     private var currentUpdate: Update? = null
+    private var lastVolume = -1
+
+    private val volumeWatcher = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = readVolume()
+    }
+
+    private val dndWatcher = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            IslandState.doNotDisturb =
+                getSystemService(NotificationManager::class.java).currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -61,6 +81,11 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
         notices = NoticeCenter(this, lifecycleScope)
         notices.start()
         lifecycleScope.launch { MediaHub.track.collect { onTrack(it) } }
+        contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeWatcher)
+        readVolume(show = false)
+        IslandState.doNotDisturb =
+            getSystemService(NotificationManager::class.java).currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        registerReceiver(dndWatcher, IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED))
 
         createChannel()
         startForeground(NOTIFICATION_ID, notification())
@@ -130,6 +155,21 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
 
     private fun refreshAccent() {
         IslandState.accent = if (IslandState.settings.accent) accentOf(IslandState.track?.cover) else Color.White
+    }
+
+    private fun readVolume(show: Boolean = true) {
+        val audio = getSystemService(AudioManager::class.java)
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val level = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        if (level == lastVolume) return
+        lastVolume = level
+        if (!show) return
+        IslandState.volume = VolumeSnapshot(level.toFloat() / max)
+        volumeJob?.cancel()
+        volumeJob = lifecycleScope.launch {
+            kotlinx.coroutines.delay(1500)
+            IslandState.volume = null
+        }
     }
 
     // IslandHost: everything the Compose island can ask for.
@@ -270,6 +310,8 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
 
     override fun onDestroy() {
         notices.stop()
+        runCatching { contentResolver.unregisterContentObserver(volumeWatcher) }
+        runCatching { unregisterReceiver(dndWatcher) }
         view?.let { window.removeView(it) }
         view = null
         stopForeground(android.app.Service.STOP_FOREGROUND_REMOVE)

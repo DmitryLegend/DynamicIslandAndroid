@@ -71,7 +71,33 @@ private val ClockFormat = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 fun IslandRoot(host: IslandHost) {
     val page = IslandState.page
+    val track = IslandState.track
+    val timer = IslandState.timer
+    val notice = IslandState.notice
     val expanded = page != IslandPage.Compact
+
+    var stowed by remember { mutableStateOf(false) }
+    val idle = page == IslandPage.Compact && track == null && timer == null &&
+        notice == null && IslandState.volume == null && IslandState.settings.edge
+    LaunchedEffect(idle) {
+        if (!idle) {
+            stowed = false
+            return@LaunchedEffect
+        }
+        delay(4000)
+        stowed = true
+    }
+    if (stowed) {
+        Box(
+            Modifier
+                .width(64.dp)
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Color(0xFF1F1F1F))
+                .clickable { stowed = false },
+        )
+        return
+    }
 
     Box(contentAlignment = Alignment.TopCenter) {
         Column(
@@ -133,10 +159,12 @@ private fun PillContent() {
     val timer = IslandState.timer
     val track = IslandState.track
     val notice = IslandState.notice
+    val volume = IslandState.volume
 
     when {
         timer?.ringing == true -> RingContent()
         notice != null -> NoticeContent(notice)
+        volume != null -> VolumeContent(volume)
         track != null -> {
             Cover(track.cover, 24.dp)
             Spacer(Modifier.width(8.dp))
@@ -164,7 +192,13 @@ private fun PillContent() {
             Spacer(Modifier.width(6.dp))
             TimerText(timer)
         }
-        IslandState.settings.clock -> Text(ClockText(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        IslandState.settings.clock -> {
+            if (IslandState.doNotDisturb) {
+                NoticeGlyph(NoticeIcon.Moon, Muted)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(ClockText(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
         else -> Text("Dynamic Island", color = Color.White, fontSize = 13.sp)
     }
 }
@@ -176,6 +210,51 @@ private fun NoticeContent(notice: Notice) {
     Column {
         Text(notice.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Text(notice.subtitle, color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun VolumeContent(volume: VolumeSnapshot) {
+    VolumeGlyph(volume.level, Color.White)
+    Spacer(Modifier.width(8.dp))
+    Box(
+        Modifier
+            .width(120.dp)
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(Color(0xFF2A2A2A)),
+    ) {
+        Box(Modifier.fillMaxWidth(volume.level).height(4.dp).background(Color.White))
+    }
+}
+
+@Composable
+fun VolumeGlyph(level: Float, tint: Color) {
+    Canvas(Modifier.size(16.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = h * 0.09f
+        drawPath(
+            Path().apply {
+                moveTo(0f, h * 0.35f)
+                lineTo(w * 0.2f, h * 0.35f)
+                lineTo(w * 0.45f, h * 0.1f)
+                lineTo(w * 0.45f, h * 0.9f)
+                lineTo(w * 0.2f, h * 0.65f)
+                lineTo(0f, h * 0.65f)
+                close()
+            },
+            tint,
+        )
+        if (level <= 0f) {
+            drawLine(tint, Offset(w * 0.6f, h * 0.25f), Offset(w * 0.95f, h * 0.75f), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(tint, Offset(w * 0.95f, h * 0.25f), Offset(w * 0.6f, h * 0.75f), strokeWidth = stroke, cap = StrokeCap.Round)
+        } else {
+            drawArc(tint, -50f, 100f, false, Offset(w * 0.4f, h * 0.3f), Size(w * 0.35f, h * 0.4f), style = Stroke(stroke, cap = StrokeCap.Round))
+            if (level > 0.5f) {
+                drawArc(tint, -50f, 100f, false, Offset(w * 0.4f, h * 0.15f), Size(w * 0.55f, h * 0.7f), style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+        }
     }
 }
 
