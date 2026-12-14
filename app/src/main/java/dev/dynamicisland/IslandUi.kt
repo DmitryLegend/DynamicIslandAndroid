@@ -182,6 +182,10 @@ private fun PillContent() {
                     Spacer(Modifier.width(8.dp))
                     TimerChip(timer)
                 }
+                IslandState.settings.bass -> {
+                    Spacer(Modifier.width(8.dp))
+                    BassCat(music = true, playing = track.playing, accent = IslandState.accent)
+                }
                 track.playing -> {
                     Spacer(Modifier.width(8.dp))
                     Equalizer()
@@ -193,20 +197,27 @@ private fun PillContent() {
             Spacer(Modifier.width(6.dp))
             TimerText(timer)
         }
-        IslandState.settings.clock -> {
-            if (IslandState.doNotDisturb) {
-                NoticeGlyph(NoticeIcon.Moon, Muted)
+        else -> {
+            if (IslandState.settings.bass) {
+                BassCat(music = false, playing = false, accent = IslandState.accent)
                 Spacer(Modifier.width(6.dp))
             }
-            Text(ClockText(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            IslandState.weather?.let { weather ->
-                Spacer(Modifier.width(6.dp))
-                SkyGlyph(weather.sky, weather.night, Modifier.size(14.dp))
-                Spacer(Modifier.width(2.dp))
-                Text("${weather.degrees}°", color = Muted, fontSize = 12.sp)
+            if (IslandState.settings.clock) {
+                if (IslandState.doNotDisturb) {
+                    NoticeGlyph(NoticeIcon.Moon, Muted)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(ClockText(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                IslandState.weather?.let { weather ->
+                    Spacer(Modifier.width(6.dp))
+                    SkyGlyph(weather.sky, weather.night, Modifier.size(14.dp))
+                    Spacer(Modifier.width(2.dp))
+                    Text("${weather.degrees}°", color = Muted, fontSize = 12.sp)
+                }
+            } else if (!IslandState.settings.bass) {
+                Text("Dynamic Island", color = Color.White, fontSize = 13.sp)
             }
         }
-        else -> Text("Dynamic Island", color = Color.White, fontSize = 13.sp)
     }
 }
 

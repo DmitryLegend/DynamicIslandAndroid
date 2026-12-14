@@ -2,7 +2,7 @@ package dev.dynamicisland
 
 import android.content.Context
 
-enum class Setting { Accent, Lyrics, Notices, Clock, Edge }
+enum class Setting { Accent, Lyrics, Notices, Clock, Edge, Bass }
 
 data class SettingsSnapshot(
     val accent: Boolean = true,
@@ -10,6 +10,7 @@ data class SettingsSnapshot(
     val notices: Boolean = true,
     val clock: Boolean = true,
     val edge: Boolean = true,
+    val bass: Boolean = false,
 ) {
     fun get(setting: Setting): Boolean = when (setting) {
         Setting.Accent -> accent
@@ -17,6 +18,7 @@ data class SettingsSnapshot(
         Setting.Notices -> notices
         Setting.Clock -> clock
         Setting.Edge -> edge
+        Setting.Bass -> bass
     }
 
     fun toggled(setting: Setting): SettingsSnapshot = when (setting) {
@@ -25,6 +27,7 @@ data class SettingsSnapshot(
         Setting.Notices -> copy(notices = !notices)
         Setting.Clock -> copy(clock = !clock)
         Setting.Edge -> copy(edge = !edge)
+        Setting.Bass -> copy(bass = !bass)
     }
 }
 
@@ -38,6 +41,7 @@ class SettingsStore(context: Context) {
         notices = prefs.getBoolean("notices", true),
         clock = prefs.getBoolean("clock", true),
         edge = prefs.getBoolean("edge", true),
+        bass = prefs.getBoolean("bass", false),
     )
 
     fun toggle(setting: Setting): SettingsSnapshot {
@@ -48,6 +52,7 @@ class SettingsStore(context: Context) {
             .putBoolean("notices", next.notices)
             .putBoolean("clock", next.clock)
             .putBoolean("edge", next.edge)
+            .putBoolean("bass", next.bass)
             .apply()
         return next
     }
