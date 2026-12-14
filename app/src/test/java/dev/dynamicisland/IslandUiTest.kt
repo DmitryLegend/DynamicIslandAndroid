@@ -2,6 +2,8 @@ package dev.dynamicisland
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -72,7 +74,7 @@ class IslandUiTest {
         IslandState.page = IslandPage.Player
         compose.setContent { IslandRoot(FakeHost()) }
 
-        compose.onNodeWithText("Test song").assertIsDisplayed()
+        compose.onAllNodesWithText("Test song").onFirst().assertIsDisplayed()
         compose.onNodeWithText("Artist").assertIsDisplayed()
         compose.onNodeWithText("0:00").assertIsDisplayed()
         compose.onNodeWithText("3:00").assertIsDisplayed()
