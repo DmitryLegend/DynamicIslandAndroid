@@ -48,6 +48,7 @@ class IslandUiTest {
         override fun openShelfItem(item: ShelfItem) { last = "openShelfItem" }
         override fun shareShelfItem(item: ShelfItem) { last = "shareShelfItem" }
         override fun removeShelfItem(item: ShelfItem) { last = "removeShelfItem" }
+        override fun scanQr() { last = "scanQr" }
     }
 
     @Before

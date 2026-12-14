@@ -359,6 +359,12 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, IslandHost {
         IslandState.shelf = shelf.items()
     }
 
+    override fun scanQr() {
+        runCatching {
+            startActivity(Intent(this, QrCaptureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
     private fun createChannel() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Остров", NotificationManager.IMPORTANCE_LOW))

@@ -23,4 +23,5 @@ interface IslandHost {
     fun openShelfItem(item: ShelfItem)
     fun shareShelfItem(item: ShelfItem)
     fun removeShelfItem(item: ShelfItem)
+    fun scanQr()
 }

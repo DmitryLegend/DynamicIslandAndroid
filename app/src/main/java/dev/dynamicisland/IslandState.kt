@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Color
 
 enum class IslandPage { Compact, Player, Karaoke, Timer, Settings, Weather, Shelf }
 
-enum class NoticeIcon { Charge, Wifi, Offline, Vpn, Bell, BatteryLow, Moon }
+enum class NoticeIcon { Charge, Wifi, Offline, Vpn, Bell, BatteryLow, Moon, Qr }
 
 data class Notice(val icon: NoticeIcon, val title: String, val subtitle: String)
 

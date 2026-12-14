@@ -135,6 +135,10 @@ fun SettingsBody(host: IslandHost) {
             Text("Полка", color = Color.White, modifier = Modifier.weight(1f))
             SmallButton("Открыть") { host.openPage(IslandPage.Shelf) }
         }
+        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("QR-код с экрана", color = Color.White, modifier = Modifier.weight(1f))
+            SmallButton("Сканировать") { host.scanQr() }
+        }
         Spacer(Modifier.height(6.dp))
         UpdateRow(host)
     }

@@ -725,6 +725,20 @@ fun NoticeGlyph(icon: NoticeIcon, tint: Color) {
                 drawCircle(tint, radius = h * 0.42f, center = Offset(w * 0.5f, h * 0.5f))
                 drawCircle(IslandBlack, radius = h * 0.42f, center = Offset(w * 0.68f, h * 0.32f))
             }
+            NoticeIcon.Qr -> {
+                val cell = w / 7f
+                for ((fx, fy) in listOf(0f to 0f, 1f to 0f, 0f to 1f)) {
+                    val x = fx * (w - cell * 2)
+                    val y = fy * (h - cell * 2)
+                    drawRect(tint, topLeft = Offset(x, y), size = Size(cell * 2, cell * 2), style = Stroke(cell * 0.4f))
+                    drawRect(tint, topLeft = Offset(x + cell * 0.6f, y + cell * 0.6f), size = Size(cell * 0.8f, cell * 0.8f))
+                }
+                drawRect(tint, topLeft = Offset(cell * 3.4f, cell), size = Size(cell, cell))
+                drawRect(tint, topLeft = Offset(cell * 5.4f, cell * 3.4f), size = Size(cell, cell))
+                drawRect(tint, topLeft = Offset(cell * 1.2f, cell * 4.4f), size = Size(cell, cell))
+                drawRect(tint, topLeft = Offset(cell * 3.4f, cell * 5.2f), size = Size(cell, cell))
+                drawRect(tint, topLeft = Offset(cell * 5.6f, cell * 5.6f), size = Size(cell, cell))
+            }
         }
     }
 }
