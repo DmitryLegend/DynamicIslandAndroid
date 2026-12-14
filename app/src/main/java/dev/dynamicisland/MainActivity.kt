@@ -51,7 +51,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val Muted = Color(0xFF9AA0A6)
 private val Card = Color(0xFF171717)
 private val Green = Color(0xFF4CD964)
 
