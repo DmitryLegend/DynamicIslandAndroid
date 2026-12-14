@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val versionNameValue = (System.getenv("VERSION_NAME") ?: "0.1.0").removePrefix("v")
+val versionCodeValue = versionNameValue.split('.').let { parts ->
+    (parts.getOrElse(0) { "0" }.takeWhile(Char::isDigit).toIntOrNull() ?: 0) * 10000 +
+        (parts.getOrElse(1) { "0" }.takeWhile(Char::isDigit).toIntOrNull() ?: 0) * 100 +
+        (parts.getOrElse(2) { "0" }.takeWhile(Char::isDigit).toIntOrNull() ?: 0)
+}
+val keystorePath = System.getenv("ANDROID_KEYSTORE")
+
 android {
     namespace = "dev.dynamicisland"
     compileSdk = 35
@@ -12,13 +20,25 @@ android {
         applicationId = "dev.dynamicisland"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = versionCodeValue
+        versionName = versionNameValue
+    }
+
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
